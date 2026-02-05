@@ -1,46 +1,49 @@
-import { useState, useEffect } from 'react';
-import SearchPage from './components/SearchPage';
-import ArticlePage from './components/ArticlePage';
-import type { Article } from './types/article';
+import { useState } from "react";
+import SearchPage from "./components/SearchPage";
+import ArticlePage from "./components/ArticlePage";
+import type { SearchResultItem } from "./types/api";
 
-type View = 'search' | 'article';
+export default function App() {
+  // 1. Состояние навигации
+  const [selectedArticle, setSelectedArticle] =
+    useState<SearchResultItem | null>(null);
 
-function App() {
-  const [view, setView] = useState<View>('search');
-  const [selectedArticleId, setSelectedArticleId] = useState<string | null>(null);
-  const [articles, setArticles] = useState<Article[]>([]);
+  // 2. Состояние для КЭШИРОВАНИЯ поиска (чтобы оно жило, пока живо приложение)
+  const [cachedResults, setCachedResults] = useState<SearchResultItem[]>([]);
+  const [cachedQuery, setCachedQuery] = useState<string>("");
+  const [hasSearchedBefore, setHasSearchedBefore] = useState(false);
 
-  const handleArticleClick = (articleId: string, searchResults: Article[]) => {
-    setArticles(searchResults);
-    setSelectedArticleId(articleId);
-    setView('article');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  // Обработчик: когда пользователь успешно что-то нашел в SearchPage
+  const handleSearchSuccess = (query: string, results: SearchResultItem[]) => {
+    setCachedQuery(query);
+    setCachedResults(results);
+    setHasSearchedBefore(true);
   };
 
-  const handleBackToSearch = () => {
-    setView('search');
-    setSelectedArticleId(null);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  const handleArticleClick = (
+    uuid: string,
+    currentArticles: SearchResultItem[],
+  ) => {
+    const foundArticle = currentArticles.find((a) => a.uuid_ === uuid);
+    if (foundArticle) setSelectedArticle(foundArticle);
   };
 
-  const selectedArticle = selectedArticleId
-    ? articles.find(a => a.id === selectedArticleId)
-    : null;
+  const handleBack = () => {
+    setSelectedArticle(null);
+  };
+
+  if (selectedArticle) {
+    return <ArticlePage article={selectedArticle} onBack={handleBack} />;
+  }
 
   return (
-    <>
-      {view === 'search' && (
-        <SearchPage onArticleClick={handleArticleClick} />
-      )}
-
-      {view === 'article' && selectedArticle && (
-        <ArticlePage
-          article={selectedArticle}
-          onBack={handleBackToSearch}
-        />
-      )}
-    </>
+    <SearchPage
+      // 3. Передаем сохраненные данные обратно в компонент
+      initialQuery={cachedQuery}
+      initialResults={cachedResults}
+      initialHasSearched={hasSearchedBefore}
+      onSearchSuccess={handleSearchSuccess} // Функция для сохранения новых результатов
+      onArticleClick={handleArticleClick}
+    />
   );
 }
-
-export default App;

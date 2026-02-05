@@ -1,21 +1,48 @@
-import { ArrowLeft, Calendar, Globe } from 'lucide-react';
-import type { Article } from '../types/article';
+import { useState, useEffect } from 'react';
+import { ArrowLeft, Globe, Loader2, AlertCircle } from 'lucide-react';
+import type { SearchResultItem } from '../types/api';
+import { getArticleContent } from '../api/apirequests';
 
 interface ArticlePageProps {
-  article: Article;
+  article: SearchResultItem; // Метаданные, которые у нас уже есть
   onBack: () => void;
 }
 
 export default function ArticlePage({ article, onBack }: ArticlePageProps) {
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    });
-  };
+  // Состояние для полного текста
+  const [content, setContent] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
+  // При открытии страницы загружаем текст с S3
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchContent = async () => {
+      try {
+        setLoading(true);
+        const data = await getArticleContent(article.uuid_);
+        if (isMounted) {
+          setContent(data.content);
+        }
+      } catch (err) {
+        if (isMounted) {
+          setError('Failed to load article content.');
+          console.error(err);
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchContent();
+
+    return () => { isMounted = false; };
+  }, [article.uuid_]);
+
+  // Простая функция для разбивки текста (если это Markdown, в будущем лучше использовать react-markdown)
   const formatText = (text: string) => {
     return text.split('\n').filter(para => para.trim());
   };
@@ -33,44 +60,33 @@ export default function ArticlePage({ article, onBack }: ArticlePageProps) {
 
         <article className="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
           <div className="px-8 py-12 md:px-12 md:py-16">
+            
+            {/* Header: Данные берем из пропсов (они доступны сразу) */}
             <header className="mb-8 pb-8 border-b border-slate-200">
               <h1 className="text-4xl md:text-5xl font-bold text-slate-900 mb-6 leading-tight">
                 {article.title || 'Untitled Article'}
               </h1>
 
               <div className="flex flex-wrap items-center gap-4 text-slate-600">
-                <div className="flex items-center gap-2">
-                  <Calendar className="w-5 h-5" />
-                  <time className="text-sm">{formatDate(article.published_at)}</time>
-                </div>
-
-                {article.url && (
+                {article.link && (
                   <a
-                    href={article.url}
+                    href={article.link}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-2 text-blue-600 hover:text-blue-700 transition-colors"
                   >
                     <Globe className="w-5 h-5" />
-                    <span className="text-sm font-medium">View original</span>
+                    <span className="text-sm font-medium">View source</span>
                   </a>
                 )}
+                {/* Можно добавить отображение скора, если нужно */}
+                <span className="px-3 py-1 bg-green-50 text-green-700 text-sm rounded-full font-medium">
+                   Match: {Math.round(article.score * 100)}%
+                </span>
               </div>
-
-              {article.keywords && article.keywords.length > 0 && (
-                <div className="flex flex-wrap gap-2 mt-6">
-                  {article.keywords.map((keyword, idx) => (
-                    <span
-                      key={idx}
-                      className="px-3 py-1 bg-blue-50 text-blue-700 text-sm rounded-lg font-medium"
-                    >
-                      {keyword}
-                    </span>
-                  ))}
-                </div>
-              )}
             </header>
 
+            {/* Аннотация (доступна сразу) */}
             {article.annotation && (
               <div className="mb-8 p-6 bg-slate-50 rounded-xl border-l-4 border-blue-500">
                 <p className="text-lg text-slate-700 leading-relaxed italic">
@@ -79,24 +95,45 @@ export default function ArticlePage({ article, onBack }: ArticlePageProps) {
               </div>
             )}
 
-            {article.text_full ? (
-              <div className="prose prose-lg max-w-none">
-                {formatText(article.text_full).map((paragraph, idx) => (
-                  <p
-                    key={idx}
-                    className="text-slate-800 leading-relaxed mb-6 text-justify"
-                  >
-                    {paragraph}
-                  </p>
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-12">
-                <p className="text-slate-500 text-lg">
-                  Article content is not available
-                </p>
-              </div>
-            )}
+            {/* Основной контент (загружается асинхронно) */}
+            <div className="prose prose-lg max-w-none">
+              
+              {loading && (
+                <div className="flex flex-col items-center justify-center py-12 text-slate-400">
+                  <Loader2 className="w-10 h-10 animate-spin mb-4" />
+                  <p>Loading full content from vault...</p>
+                </div>
+              )}
+
+              {error && (
+                <div className="flex items-center gap-3 p-4 bg-red-50 text-red-700 rounded-lg">
+                  <AlertCircle className="w-6 h-6" />
+                  <p>{error}</p>
+                </div>
+              )}
+
+              {!loading && !error && content && (
+                <div>
+                   {formatText(content).map((paragraph, idx) => (
+                    <p
+                      key={idx}
+                      className="text-slate-800 leading-relaxed mb-6 text-justify"
+                    >
+                      {paragraph}
+                    </p>
+                  ))}
+                </div>
+              )}
+
+              {!loading && !error && !content && (
+                <div className="text-center py-12">
+                   <p className="text-slate-500 text-lg">
+                     Article content is empty.
+                   </p>
+                </div>
+              )}
+            </div>
+            
           </div>
         </article>
       </div>

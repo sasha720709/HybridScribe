@@ -1,18 +1,31 @@
-import { useState } from 'react';
-import { Search } from 'lucide-react';
-import type { Article } from '../types/article';
-import ArticleCard from './ArticleCard';
+import { useState, useEffect } from "react"; // Добавил useEffect для синхронизации, если нужно
+import { Search } from "lucide-react";
+import { searchArticles } from "../api/apirequests";
+import type { SearchResultItem } from "../types/api";
+import ArticleCard from "./ArticleCard";
 
 interface SearchPageProps {
-  onArticleClick: (articleId: string, articles: Article[]) => void;
+  onArticleClick: (articleId: string, articles: SearchResultItem[]) => void;
+  initialQuery: string;
+  initialResults: SearchResultItem[];
+  initialHasSearched: boolean;
+  onSearchSuccess: (query: string, results: SearchResultItem[]) => void;
 }
 
-export default function SearchPage({ onArticleClick }: SearchPageProps) {
-  const [query, setQuery] = useState('');
-  const [articles, setArticles] = useState<Article[]>([]);
+export default function SearchPage({
+  onArticleClick,
+  initialQuery,
+  initialResults,
+  initialHasSearched,
+  onSearchSuccess,
+}: SearchPageProps) {
+  // Инициализируем стейт значениями из пропсов (родителя)
+  const [query, setQuery] = useState(initialQuery);
+  const [articles, setArticles] = useState<SearchResultItem[]>(initialResults);
+  const [hasSearched, setHasSearched] = useState(initialHasSearched);
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [hasSearched, setHasSearched] = useState(false);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,23 +37,16 @@ export default function SearchPage({ onArticleClick }: SearchPageProps) {
     setHasSearched(true);
 
     try {
-      const response = await fetch('/api/search', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ query: query.trim() }),
-      });
+      const data = await searchArticles(query.trim());
 
-      if (!response.ok) {
-        throw new Error('Search failed');
-      }
+      const newResults = data.results || [];
+      setArticles(newResults);
 
-      const data = await response.json();
-      setArticles(data.articles || []);
-    } catch (err) {
-      setError('Failed to search articles. Please try again.');
-      console.error('Search error:', err);
+      onSearchSuccess(query.trim(), newResults);
+    } catch (err: any) {
+      setError(err.message || "Failed to search articles.");
+      console.error("Search error:", err);
+      setArticles([]);
     } finally {
       setLoading(false);
     }
@@ -51,10 +57,10 @@ export default function SearchPage({ onArticleClick }: SearchPageProps) {
       <div className="max-w-6xl mx-auto px-4 py-12">
         <header className="mb-12">
           <h1 className="text-5xl font-bold text-slate-900 mb-4 tracking-tight">
-            News Archive
+            HybridScribe
           </h1>
           <p className="text-lg text-slate-600">
-            Search through our collection of articles
+            Search through the collection of articles
           </p>
         </header>
 
@@ -89,22 +95,25 @@ export default function SearchPage({ onArticleClick }: SearchPageProps) {
           </div>
         )}
 
+        {/* Логика отображения: Если не грузимся, и уже искали, и результатов 0 */}
         {!loading && hasSearched && articles.length === 0 && (
           <div className="text-center py-20">
-            <p className="text-xl text-slate-600">No articles found for "{query}"</p>
+            <p className="text-xl text-slate-600">
+              No articles found for "{query}"
+            </p>
           </div>
         )}
 
         {!loading && articles.length > 0 && (
           <div className="space-y-6">
             <p className="text-sm text-slate-600 mb-4">
-              Found {articles.length} article{articles.length !== 1 ? 's' : ''}
+              Found {articles.length} article{articles.length !== 1 ? "s" : ""}
             </p>
             {articles.map((article) => (
               <ArticleCard
-                key={article.id}
+                key={article.uuid_}
                 article={article}
-                onClick={() => onArticleClick(article.id, articles)}
+                onClick={() => onArticleClick(article.uuid_, articles)}
               />
             ))}
           </div>
