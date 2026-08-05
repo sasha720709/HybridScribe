@@ -6,7 +6,7 @@ LMDB vector store, and a FastAPI + React search UI on top.
 
 This is a solo pet project built to learn how search engines actually work
 under the hood — not a wrapper around Elasticsearch or a vector DB SaaS. The
-inverted index, BM25 scoring, chunking, and rank fusion are all hand-written.
+inverted index, BM25 scoring, chunking, and rank fusion.
 
 > **Status:** the original AWS S3 bucket (article text) and the Postgres
 > instance (metadata + inverted index) are not connected in this repo — see
