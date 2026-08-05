@@ -63,7 +63,7 @@ flowchart LR
 
 ## Why this is interesting (technically)
 
-- **BM25 is hand-written SQL**, not a library call — see
+- **BM25 is plain SQL**, not a library call — see
   [`backend/database/extract_data.py`](backend/database/extract_data.py) for
   the full IDF/TF-with-length-normalization query running against the
   `term_dictionary` / `inverted_index` / `article_chunks` tables defined in
