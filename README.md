@@ -25,7 +25,7 @@ inverted index, BM25 scoring, chunking, and rank fusion.
 5. Embeds each chunk with OpenAI (`text-embedding-3-large`, 1024 dims) and
    stores the vectors in a small **custom LMDB-backed vector store**.
 6. Uploads the full article text to S3, keyed by UUID.
-7. At query time, runs BM25 (computed with a hand-written SQL query, not a
+7. At query time, runs BM25 (computed with a SQL query, not a
    library) and semantic search (cosine similarity over the LMDB vectors) in
    parallel, then fuses the two rankings with **Reciprocal Rank Fusion**.
 8. Serves results over a FastAPI API; a React/Tailwind frontend lets you
