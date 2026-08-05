@@ -1,0 +1,33 @@
+# Inferred from imports across the backend package — versions intentionally
+# unpinned for a first install. Pin them (pip freeze > requirements.txt) once
+# you have a working environment.
+
+# API
+fastapi
+uvicorn[standard]
+pydantic
+
+# Database (PostgreSQL)
+SQLAlchemy
+psycopg2-binary
+python-dotenv
+
+# Object storage
+boto3
+
+# Scraping / data mining
+playwright
+beautifulsoup4
+httpx
+thefuzz
+
+# Text processing
+spacy
+langchain-text-splitters
+tiktoken
+pytz
+
+# Search / vectors
+numpy
+openai
+lmdb
